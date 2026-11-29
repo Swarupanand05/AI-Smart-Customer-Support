@@ -24,6 +24,9 @@ var builder = WebApplication.CreateBuilder(args);
 // CORS (Cross-Origin Resource Sharing)
 // Allows frontend (React) to access backend API
 // ─────────────────────────────────────────────────────────
+var allowedOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? "http://localhost:3000")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
 {
     // Create policy named "AllowReactApp"
@@ -31,8 +34,8 @@ builder.Services.AddCors(options =>
     {
         policy
 
-        // Allow requests only from React frontend
-        .WithOrigins("http://localhost:3000")
+        // Allow requests from configured React frontend origin(s)
+        .WithOrigins(allowedOrigins)
 
         // Allow all request headers
         .AllowAnyHeader()
@@ -143,18 +146,34 @@ var app = builder.Build();
 // ── Ensure Database & Tables Are Created Automatically on Startup ──
 using (var scope = app.Services.CreateScope())
 {
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    for (int attempt = 1; attempt <= 5; attempt++)
+    {
+        try
+        {
+            db.Database.EnsureCreated();
+            Console.WriteLine("✅ [Database] SQL Server database and tables ensured successfully.");
+            break;
+        }
+        catch (Exception ex) when (attempt < 5)
+        {
+            Console.WriteLine($"⏳ [Database] Waiting for SQL Server (attempt {attempt}/5): {ex.Message}");
+            await Task.Delay(3000);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"⚠️ [Database] Startup database check warning: {ex.Message}");
+        }
+    }
+
     try
     {
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Database.EnsureCreated();
-        Console.WriteLine("✅ [Database] SQL Server database and tables ensured successfully.");
-
         var mongo = scope.ServiceProvider.GetRequiredService<MongoService>();
         await mongo.CreateIndexesAsync();
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"⚠️ [Database] Startup database check warning: {ex.Message}");
+        Console.WriteLine($"⚠️ [MongoDB] Startup index warning: {ex.Message}");
     }
 }
 

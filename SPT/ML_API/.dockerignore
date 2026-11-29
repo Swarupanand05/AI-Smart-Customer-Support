@@ -1,0 +1,8 @@
+__pycache__
+*.pyc
+test.csv
+train.csv
+*.tgz
+venv
+.venv
+.git

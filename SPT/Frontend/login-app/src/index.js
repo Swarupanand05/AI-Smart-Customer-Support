@@ -7,6 +7,7 @@ import reportWebVitals from './reportWebVitals';
 
 // ── Google OAuth Client ID ────────────────────────────────────────────────────
 const GOOGLE_CLIENT_ID =
+  process.env.REACT_APP_GOOGLE_CLIENT_ID ||
   "108988897836-rg1ngravkt59trtc39moh82ku2gkaqo0.apps.googleusercontent.com";
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
