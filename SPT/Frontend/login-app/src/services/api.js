@@ -1,6 +1,6 @@
 // ─── API Base URL ─────────────────────────────────────────────────────────────
 // Uses REACT_APP_API_URL in Docker/production, or localhost:5273 in local dev
-const BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:5273/api";
+const BASE_URL = (process.env.REACT_APP_API_URL || "http://localhost:5273/api").replace(/\/+$/, "");
 
 // ─── Token Helpers ────────────────────────────────────────────────────────────
 export const saveToken = (token) => localStorage.setItem("token", token);
