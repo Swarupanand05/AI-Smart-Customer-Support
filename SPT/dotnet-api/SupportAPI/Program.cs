@@ -47,15 +47,47 @@ builder.Services.AddCors(options =>
 
 
 // ─────────────────────────────────────────────────────────
-// Database Configuration (SQL Server + Entity Framework Core)
+// Database Configuration (SQL Server / PostgreSQL / SQLite)
+// Auto-selects provider from ConnectionStrings:DefaultConnection
 // ─────────────────────────────────────────────────────────
-builder.Services.AddDbContext<AppDbContext>(options =>
+static string NormalizePostgresConnectionString(string connStr)
+{
+    if (!connStr.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+        !connStr.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        return connStr;
 
-    // Read connection string from appsettings.json
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-    )
-);
+    var uri = new Uri(connStr);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var user = Uri.UnescapeDataString(userInfo[0]);
+    var pass = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "";
+    var db = uri.AbsolutePath.TrimStart('/');
+    var port = uri.Port > 0 ? uri.Port : 5432;
+    return $"Host={uri.Host};Port={port};Database={db};Username={user};Password={pass};SSL Mode=Require;Trust Server Certificate=true";
+}
+
+var defaultConnStr = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Data Source=aicare.db";
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    if (defaultConnStr.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+        defaultConnStr.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase) ||
+        defaultConnStr.Contains("Host=", StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseNpgsql(NormalizePostgresConnectionString(defaultConnStr));
+    }
+    else if (defaultConnStr.Contains(".db", StringComparison.OrdinalIgnoreCase) ||
+             (!defaultConnStr.Contains("Server=", StringComparison.OrdinalIgnoreCase) &&
+              !defaultConnStr.Contains("LocalDB", StringComparison.OrdinalIgnoreCase) &&
+              defaultConnStr.Contains("Data Source=", StringComparison.OrdinalIgnoreCase)))
+    {
+        options.UseSqlite(defaultConnStr);
+    }
+    else
+    {
+        options.UseSqlServer(defaultConnStr);
+    }
+});
 
 
 // ─────────────────────────────────────────────────────────

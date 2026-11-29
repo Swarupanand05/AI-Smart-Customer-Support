@@ -13,4 +13,4 @@ COPY all_tickets_processed_improved_v3.csv customer_support_tickets.csv twitter_
 
 EXPOSE 5001
 
-CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:5001", "--timeout", "120", "app:app"]
+CMD ["sh", "-c", "gunicorn -w 2 -b 0.0.0.0:${PORT:-5001} --timeout 120 app:app"]

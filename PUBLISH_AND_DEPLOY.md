@@ -1,89 +1,73 @@
-# AI-CARE: Student-Friendly Publish (GitHub) & Deploy (Docker Compose) Guide
+# AI-CARE: Student-Friendly Publish (GitHub) & Deploy Guide
 
-This guide explains how to cleanly push your project to **GitHub** and deploy all 5 containers (**React + Nginx**, **ASP.NET Core 10 API**, **Python Flask ML API**, **MongoDB**, and **SQL Server**) with **Docker Compose**.
-
----
-
-## 1. Before You Publish to GitHub
-
-1. **Check that no real secrets are committed:**
-   - Never commit `.env`, API keys, or Gmail App Passwords.
-   - `.gitignore` already ignores `.env`, `node_modules/`, `bin/`, `obj/`, `venv/`, `*.tgz`, `train.csv`, and `test.csv`, while keeping `.env.example` tracked.
-2. **Stage and commit your clean project:**
-   ```bash
-   cd "D:\Mega Project\AI-Smart-Customer-Support"
-   git status
-   git add -A
-   git commit -m "Clean repo and add student-friendly Docker Compose deployment"
-   git push origin swarup
-   ```
-   *(If pushing to `main`, run `git push origin swarup:main` or merge in GitHub.)*
+This guide covers **two deployment paths**:
+- **Option A (100% Free Cloud Hosting — Best for Portfolio Links):** Vercel (React) + Render (ASP.NET Core & Python ML) + MongoDB Atlas + Neon PostgreSQL (or built-in SQLite).
+- **Option B (Docker Compose — Local or Single Cloud VM):** All 5 containers in one command.
 
 ---
 
-## 2. One-Command Deploy with Docker Compose (Local or Cloud VM / VPS)
+## Option A: 100% Free Portfolio Deployment (Vercel + Render + MongoDB Atlas + Neon)
 
-### Prerequisites
-- Install **Docker Desktop** (Windows/macOS) or **Docker Engine + Compose** (Ubuntu/VPS).
-- Ensure at least **4 GB RAM** is available to Docker (SQL Server 2022 uses ~1.5–2 GB).
+### 1. MongoDB Atlas (Free Forever `M0`)
+1. Create a free cluster at `mongodb.com/atlas`, create a database user, and copy your `mongodb+srv://...` connection string (replace `<db_password>`).
+2. Under **Security → Network Access**, add **`0.0.0.0/0`** (*Allow Access from Anywhere*) so Render can connect.
 
-### Step 1: Create your `.env` file
+### 2. Free User Database (PostgreSQL on Neon — OR zero-setup SQLite)
+- **Recommended (Persistent Free PostgreSQL):** Create a free project at `neon.tech` and copy your `postgresql://...` connection string.
+- **Quickest Zero-Signup Alternative:** Set `ConnectionStrings__DefaultConnection` = `Data Source=aicare.db` (uses SQLite; note Render Free disks reset on redeploys).
+
+### 3. Deploy Python ML API on Render (Free Docker Service)
+1. Go to `render.com` → **New + → Web Service** → connect `Swarupanand05/AI-Smart-Customer-Support` (branch `swarup`).
+2. Settings:
+   - **Language:** `Docker`
+   - **Root Directory:** `SPT/ML_API`
+   - **Instance Type:** `Free`
+3. Deploy and copy its URL (e.g., `https://aicare-ml.onrender.com`).
+
+### 4. Deploy ASP.NET Core 10 API on Render (Free Docker Service)
+1. **New + → Web Service** → connect the same GitHub repo (branch `swarup`).
+2. Settings:
+   - **Language:** `Docker`
+   - **Root Directory:** `SPT/dotnet-api/SupportAPI`
+   - **Instance Type:** `Free`
+3. Add **Environment Variables**:
+   - `ConnectionStrings__DefaultConnection` = *your Neon `postgresql://...` URI (or `Data Source=aicare.db`)*
+   - `MongoDB__ConnectionString` = *your MongoDB Atlas `mongodb+srv://...` URI*
+   - `MongoDB__DatabaseName` = `SupportDB`
+   - `MLApi__BaseUrl` = `https://aicare-ml.onrender.com` *(your ML service URL from Step 3)*
+   - `Jwt__Key` = *any 32+ character random secret string*
+   - `Cors__AllowedOrigins` = `https://your-app.vercel.app` *(update right after Step 5)*
+   - *(Optional)* `Groq__ApiKey`, `Gemini__ApiKey`, `Google__ClientId`, `Smtp__SenderEmail`, `Smtp__AppPassword`
+4. Deploy and copy its URL (e.g., `https://aicare-api.onrender.com`).
+
+### 5. Deploy React Frontend on Vercel (Free Forever)
+1. Go to `vercel.com` → **Add New → Project** → import `AI-Smart-Customer-Support`.
+2. Configure:
+   - **Root Directory:** `SPT/Frontend/login-app`
+   - **Framework Preset:** `Create React App`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `build`
+   - *(In Project Settings → Git, set **Production Branch** to `swarup` if not merged to `main`.)*
+3. Add **Environment Variables**:
+   - `REACT_APP_API_URL` = `https://aicare-api.onrender.com/api` *(must end with `/api`)*
+   - *(Optional)* `REACT_APP_GOOGLE_CLIENT_ID` = *your Google OAuth Client ID*
+4. Click **Deploy**! Copy your live Vercel URL (`https://...vercel.app`), paste it into `Cors__AllowedOrigins` on Render (`support-api`), and save/redeploy `support-api`.
+
+---
+
+## Option B: One-Command Deploy with Docker Compose (Local or VPS)
+
 ```bash
 cp .env.example .env
-```
-Edit `.env` if you want to add your **Groq**, **Gemini**, **Google OAuth**, or **Gmail App Password** keys.  
-*(Optional: leave placeholders as-is to run offline with built-in FAQs + diagnostic fallback!)*
-
-### Step 2: Build and Start All Services
-```bash
 docker compose up --build -d
 ```
-
-### Step 3: Verify Everything Is Running
-```bash
-docker compose ps
-```
-Open in your browser:
+Open:
 - **React App:** http://localhost:3000
 - **ASP.NET Core API:** http://localhost:5273
 - **Python ML Health:** http://localhost:5001/health
 
-### Step 4: View Logs or Stop
-```bash
-# View live logs
-docker compose logs -f
-
-# Stop containers (keeps database data)
-docker compose down
-
-# Stop and wipe database volumes
-docker compose down -v
-```
-
 ---
 
-## 3. Deploying to a Server / VPS (DigitalOcean, AWS EC2, Azure VM)
-
-1. SSH into your Ubuntu server with Docker installed and clone your GitHub repo:
-   ```bash
-   git clone https://github.com/Swarupanand05/AI-Smart-Customer-Support.git
-   cd AI-Smart-Customer-Support
-   cp .env.example .env
-   ```
-2. Update `.env` with your server's public IP or domain:
-   ```env
-   REACT_APP_API_URL=http://<YOUR_SERVER_IP>:5273/api
-   CORS_ALLOWED_ORIGINS=http://<YOUR_SERVER_IP>:3000
-   JWT_SECRET_KEY=REPLACE_WITH_LONG_RANDOM_SECRET
-   MSSQL_SA_PASSWORD=YourStrongDbPassword@2026
-   ```
-3. Open firewall ports `3000` and `5273` (keep `5001`, `1433`, and `27017` closed to public internet) and run:
-   ```bash
-   docker compose up --build -d
-   ```
-
----
-
-## 4. Demo Login Credentials
+## Demo Credentials
 - **Admin:** `admin@support.com` / `Admin@123`
 - **Customer:** Register any new account on the Sign Up page.

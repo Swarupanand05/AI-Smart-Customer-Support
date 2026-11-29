@@ -14,7 +14,6 @@ WORKDIR /app
 
 COPY --from=build /app/publish ./
 
-ENV ASPNETCORE_URLS=http://+:5273
 EXPOSE 5273
 
-ENTRYPOINT ["dotnet", "SupportAPI.dll"]
+CMD ["sh", "-c", "ASPNETCORE_URLS=http://+:${PORT:-5273} dotnet SupportAPI.dll"]

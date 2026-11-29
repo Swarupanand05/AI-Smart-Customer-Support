@@ -11,6 +11,6 @@ namespace SupportAPI.Models
         public string Role { get; set; } = "User";
         public string? Picture { get; set; }   // Google profile picture URL
         public bool IsGoogleUser { get; set; } = false;
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }
