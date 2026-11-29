@@ -1,0 +1,82 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: aicare-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: aicare-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-StrongPassword@2026}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sql_data:/var/opt/mssql
+
+  ml-api:
+    build:
+      context: ./SPT/ML_API
+    container_name: aicare-ml-api
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      PORT: "5001"
+
+  support-api:
+    build:
+      context: ./SPT/dotnet-api/SupportAPI
+    container_name: aicare-support-api
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      sqlserver:
+        condition: service_started
+      ml-api:
+        condition: service_started
+    ports:
+      - "5273:5273"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:5273"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=AiCustomerSupport;User Id=sa;Password=${MSSQL_SA_PASSWORD:-StrongPassword@2026};TrustServerCertificate=True;"
+      MongoDB__ConnectionString: "mongodb://mongodb:27017"
+      MongoDB__DatabaseName: "SupportDB"
+      MLApi__BaseUrl: "http://ml-api:5001"
+      Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000}"
+      Jwt__Key: "${JWT_SECRET_KEY:-CHANGE_THIS_TO_A_STRONG_32_CHAR_SECRET_KEY_2026}"
+      Groq__ApiKey: "${GROQ_API_KEY:-YOUR_GROQ_API_KEY_HERE}"
+      Gemini__ApiKey: "${GEMINI_API_KEY:-YOUR_GEMINI_API_KEY_HERE}"
+      Google__ClientId: "${GOOGLE_CLIENT_ID:-YOUR_GOOGLE_CLIENT_ID_HERE}"
+      Smtp__SenderEmail: "${SMTP_SENDER_EMAIL:-supportaicustomer@gmail.com}"
+      Smtp__AppPassword: "${SMTP_APP_PASSWORD:-YOUR_SMTP_APP_PASSWORD_HERE}"
+
+  frontend:
+    build:
+      context: ./SPT/Frontend/login-app
+      args:
+        REACT_APP_API_URL: "${REACT_APP_API_URL:-http://localhost:5273/api}"
+        REACT_APP_GOOGLE_CLIENT_ID: "${REACT_APP_GOOGLE_CLIENT_ID:-YOUR_GOOGLE_CLIENT_ID_HERE}"
+    container_name: aicare-frontend
+    restart: unless-stopped
+    depends_on:
+      - support-api
+    ports:
+      - "3000:80"
+
+volumes:
+  mongo_data:
+  sql_data:

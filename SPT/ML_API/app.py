@@ -736,11 +736,12 @@ def train_model(texts, labels, model_path, name):
     return pipeline
 
 
-def load_or_train(texts, labels, model_path, name):
-    """Load saved model if exists, otherwise train fresh."""
+def init_model(model_path, loader_fn, name):
+    """Load cached .pkl directly without reading CSVs at startup; train only if missing."""
     if os.path.exists(model_path):
         print(f"[{name}] Loading cached model from {model_path}")
         return joblib.load(model_path)
+    texts, labels = loader_fn()
     return train_model(texts, labels, model_path, name)
 
 
@@ -751,17 +752,8 @@ print("\n" + "="*60)
 print("  AI Smart Customer Support — ML API Starting")
 print("="*60)
 
-# Sentiment
-sent_texts, sent_labels = load_sentiment_data()
-sentiment_pipeline = load_or_train(
-    sent_texts, sent_labels, SENTIMENT_MODEL_PATH, "Sentiment"
-)
-
-# Category
-cat_texts, cat_labels = load_category_data()
-category_pipeline = load_or_train(
-    cat_texts, cat_labels, CATEGORY_MODEL_PATH, "Category"
-)
+sentiment_pipeline = init_model(SENTIMENT_MODEL_PATH, load_sentiment_data, "Sentiment")
+category_pipeline  = init_model(CATEGORY_MODEL_PATH, load_category_data, "Category")
 
 print("="*60)
 print("  Models ready. Serving on port 5001")
@@ -1344,4 +1336,5 @@ def retrain():
 # Run Server
 # ──────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5001, debug=False)
+    port = int(os.environ.get("PORT", 5001))
+    app.run(host="0.0.0.0", port=port, debug=False)

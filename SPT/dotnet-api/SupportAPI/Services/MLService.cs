@@ -12,12 +12,14 @@ namespace SupportAPI.Services
     public class MLService
     {
         private readonly HttpClient _httpClient;
-        private const string ML_ENDPOINT = "http://127.0.0.1:5001/predict";
+        private readonly string _mlEndpoint;
 
-        public MLService(HttpClient httpClient)
+        public MLService(HttpClient httpClient, IConfiguration config)
         {
             _httpClient = httpClient;
             _httpClient.Timeout = TimeSpan.FromSeconds(10);
+            var baseUrl = (config["MLApi:BaseUrl"] ?? "http://127.0.0.1:5001").TrimEnd('/');
+            _mlEndpoint = $"{baseUrl}/predict";
         }
 
         // ── Predict Category + Sentiment + Priority (with context-aware fallback) ───
@@ -29,7 +31,7 @@ namespace SupportAPI.Services
                 var body = JsonSerializer.Serialize(new { message });
                 var content = new StringContent(body, Encoding.UTF8, "application/json");
 
-                var response = await _httpClient.PostAsync(ML_ENDPOINT, content);
+                var response = await _httpClient.PostAsync(_mlEndpoint, content);
 
                 if (!response.IsSuccessStatusCode)
                 {
